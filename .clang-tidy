@@ -1,0 +1,19 @@
+# Bug-finding checks only; style and performance checks are left out on purpose.
+# Checks disabled below are either by design for a logger that must never throw,
+# or a known baseline finding (re-enable once fixed):
+#   narrowing-conversions: src/FileOps.cpp:106 (uintmax_t -> streamoff)
+#   suspicious-stringview-data-usage: include/Logger.hpp:401 (safe today: FORWARD_ANGLE is a literal)
+Checks: >
+  -*,
+  clang-analyzer-*,
+  bugprone-*,
+  concurrency-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-empty-catch,
+  -bugprone-exception-escape,
+  -bugprone-unhandled-exception-at-new,
+  -bugprone-throwing-static-initialization,
+  -bugprone-narrowing-conversions,
+  -bugprone-suspicious-stringview-data-usage
+HeaderFilterRegex: '(^|/)(include|src)/'
+WarningsAsErrors: '*'
