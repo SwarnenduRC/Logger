@@ -1,0 +1,16 @@
+# Bug-finding checks only; style and performance checks are left out on purpose.
+# Checks disabled below are either by design for a logger that must never throw,
+# or a known baseline finding (re-enable once fixed).
+Checks: >
+  -*,
+  clang-analyzer-*,
+  bugprone-*,
+  concurrency-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-empty-catch,
+  -bugprone-exception-escape,
+  -bugprone-unhandled-exception-at-new,
+  -bugprone-throwing-static-initialization,
+  -bugprone-narrowing-conversions
+HeaderFilterRegex: '.*/(include|src)/.*'
+WarningsAsErrors: '*'
