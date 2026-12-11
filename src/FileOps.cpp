@@ -523,7 +523,8 @@ void FileOps::writeToOutStreamObject(BufferQ&& dataQueue, std::exception_ptr& ex
         {
             while (!dataQueue.empty())
             {
-                file << dataQueue.front().data() << '\n';   // close() below flushes the whole batch once
+                file << dataQueue.front().data();
+                file.put(file.widen('\n'));   // what std::endl wrote; close() below flushes the whole batch once
                 dataQueue.pop();
             }
             file.close();
