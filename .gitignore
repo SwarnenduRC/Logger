@@ -34,6 +34,8 @@
 # Log and text files
 *.Log
 *.txt
+!CMakeLists.txt
+!**/CMakeLists.txt
 
 ## Ignore IDE specific files
 .vscode/
@@ -58,3 +60,6 @@ docs/latex/
 .claude/
 .omc/
 .serena/
+
+## CMake out-of-tree build directories
+build-cmake*/

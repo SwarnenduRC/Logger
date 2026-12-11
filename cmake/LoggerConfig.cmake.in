@@ -1,0 +1,8 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+# Never alter the consumer's THREADS_PREFER_PTHREAD_FLAG here.
+find_dependency(Threads)
+
+include("${CMAKE_CURRENT_LIST_DIR}/LoggerTargets.cmake")
+check_required_components(Logger)

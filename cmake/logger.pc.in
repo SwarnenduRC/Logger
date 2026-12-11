@@ -1,0 +1,12 @@
+# The root is relative to this file so a moved install tree still resolves. It is deliberately not
+# called "prefix": pkgconf on Windows redefines that variable assuming <prefix>/lib/pkgconfig,
+# which is wrong for a libdir such as lib/x86_64-linux-gnu.
+logger_root=${pcfiledir}/@LOGGER_PC_PREFIX_REL@
+libdir=${logger_root}/@CMAKE_INSTALL_LIBDIR@
+includedir=${logger_root}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: Logger
+Description: @PROJECT_DESCRIPTION@
+Version: @PROJECT_VERSION@
+Cflags: -std=c++20 -pthread -I${includedir}
+Libs: -L${libdir} -llogger -pthread

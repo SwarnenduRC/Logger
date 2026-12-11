@@ -148,6 +148,46 @@ For more details on the script, you can run
 ./buildNinstall.sh -h
 ```
 
+### Build with CMake / install as a package
+
+CMake (3.20+) is an additional way to build and consume Logger; the makefile flow above is unchanged. No `sudo`, no `PATH` or other environment variables are needed.
+
+```bash
+cmake -S . -B build-cmake -DCMAKE_BUILD_TYPE=Release   # add -DBUILD_SHARED_LIBS=ON for a shared library
+cmake --build build-cmake
+cmake --install build-cmake --prefix "$HOME/logger"    # any directory; it can be moved afterwards
+```
+
+Use it from a CMake project (headers keep the `<logger/...>` spelling):
+
+```cmake
+find_package(Logger CONFIG REQUIRED)                   # add -DCMAKE_PREFIX_PATH=$HOME/logger if not in a system prefix
+target_link_libraries(app PRIVATE Logger::logger)
+# Debug logging (LOG_DBG, LOG_ENTRY_DBG) follows the DEBUG macro of *your* target:
+target_compile_definitions(app PRIVATE $<$<CONFIG:Debug>:DEBUG>)
+```
+
+Or with `add_subdirectory(Logger)` / FetchContent, or without CMake via pkg-config (Release installs only):
+
+```bash
+export PKG_CONFIG_PATH="$HOME/logger/lib/pkgconfig"
+c++ app.cpp $(pkg-config --cflags --libs --static logger)   # one-liner needs a prefix without spaces or quotes; pkg-config cannot express a quote in a path
+# paths with spaces: split the output with xargs instead of the shell (as packaging/run.sh does); paths with quotes: use the CMake route
+# shared build: also add -Wl,-rpath,"$HOME/logger/lib" at link time, or set LD_LIBRARY_PATH (DYLD_LIBRARY_PATH on macOS) when running
+```
+
+File logging is chosen at build time, like `buildNinstall.sh`: `-DLOGGER_FILE_LOGGING=ON -DLOGGER_LOG_FILE_NAME=app -DLOGGER_LOG_FILE_PATH=/var/log/app -DLOGGER_FILE_SIZE=10MB -DLOGGER_LOG_FILE_EXTN=log`.
+
+**Packages** (run in the build directory after a Release build; `cpack` has no `sudo` step):
+
+| Command | Result |
+|---|---|
+| `cpack -G TGZ` / `cpack -G ZIP` (Release builds only; a Debug `cpack` is refused) | Relocatable archive. Extract anywhere and set `CMAKE_PREFIX_PATH` to it. An archive cannot run code on extraction, so there is no auto-install step. |
+| `cmake --build build-cmake --target source_archive` | Source archive of the files tracked by git at `HEAD` (never untracked local files); builds on any platform with CMake and a C++20 compiler. |
+| Configure with `-DLOGGER_NATIVE_PACKAGE=ON -DCMAKE_INSTALL_PREFIX=/usr` (static, Release; on Debian/Ubuntu or Fedora/RHEL), then `cpack` | `logger-dev_*.deb` or `logger-devel-*.rpm`: `apt install ./logger-dev_*.deb` / `dnf install ./logger-devel-*.rpm`. Build on the target distribution; the package records the compiler used. |
+
+Limits: prebuilt binaries are tied to the OS, architecture and compiler/standard library they were built with. Windows is supported with MinGW-w64 and static libraries only (no MSVC, no DLL). With MinGW GCC 16+ the library is built at `-O2` for MinSizeRel, because `-Os` objects did not link there.
+
 ## Configuration
 
 You can configure the logger by modifying the `Logger.hpp` file or by passing configuration options during build and installation. The logger supports various configuration options such as cconsole logging/file logging, log file name (if file logging is enabled), max log file size, msg format, and more.
