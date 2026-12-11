@@ -523,11 +523,8 @@ void FileOps::writeToOutStreamObject(BufferQ&& dataQueue, std::exception_ptr& ex
         {
             while (!dataQueue.empty())
             {
-                data.fill('\0');
-                data = dataQueue.front();
+                file << dataQueue.front().data() << '\n';   // close() below flushes the whole batch once
                 dataQueue.pop();
-                file << data.data() << std::endl;
-                file.flush();
             }
             file.close();
             // Opening can succeed while writing fails later (e.g. disk full); report it instead of dropping silently

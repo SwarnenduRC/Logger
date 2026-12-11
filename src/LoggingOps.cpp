@@ -204,10 +204,10 @@ void LoggingOps::keepWatchAndPull()
 
         if (success)
         {
-            // Write on a separate thread so the records queue stays free for producers
+            // The batch was already swapped out of the shared queue and the lock released,
+            // so producers are not blocked; no separate writer thread is needed.
             std::exception_ptr excpPtr = nullptr;
-            std::thread writerThread([this, &dataq, &excpPtr](){ writeToOutStreamObject(std::move(dataq), excpPtr); });
-            writerThread.join();
+            writeToOutStreamObject(std::move(dataq), excpPtr);
             if (excpPtr)
             {
                 // Best effort: the watcher must keep running and advance m_writtenSeq, or flush() would hang
