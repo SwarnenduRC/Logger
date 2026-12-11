@@ -1,0 +1,26 @@
+# Read by cpack (CPACK_PROJECT_CONFIG_FILE) BEFORE it stages any files, for binary and source runs.
+
+# CPack's own source generator would copy and archive the working tree (untracked files included).
+# The source config has no installed CMake projects; binary runs always have one.
+if(NOT CPACK_INSTALL_CMAKE_PROJECTS)
+    message(FATAL_ERROR "Logger: CPack source packages are disabled (they archive the working tree). "
+                        "Use: cmake --build <dir> --target source_archive (tracked files at HEAD only)")
+endif()
+
+# Binary packages are Release-only. Single-config generators fix the build type at configure time,
+# so `cpack -C` may only repeat it; multi-config generators must say -C Release.
+if(@LOGGER_GENERATOR_IS_MULTI_CONFIG@)
+    if(NOT CPACK_BUILD_CONFIG STREQUAL "Release")
+        message(FATAL_ERROR "Logger: binary packages are Release only; run cpack -C Release (got '${CPACK_BUILD_CONFIG}')")
+    endif()
+else()
+    if(NOT "@CMAKE_BUILD_TYPE@" STREQUAL "Release")
+        message(FATAL_ERROR "Logger: binary packages are Release only; this build is '@CMAKE_BUILD_TYPE@'. "
+                            "Configure with -DCMAKE_BUILD_TYPE=Release (cmake --install still works for other types)")
+    endif()
+    # string compares, not truthiness: -C OFF / -C 0 are non-empty configurations to CPack
+    if(NOT "${CPACK_BUILD_CONFIG}" STREQUAL "" AND NOT "${CPACK_BUILD_CONFIG}" STREQUAL "Release")
+        message(FATAL_ERROR "Logger: cpack -C ${CPACK_BUILD_CONFIG} does not match this Release build; "
+                            "binary packages are Release only")
+    endif()
+endif()

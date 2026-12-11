@@ -1,0 +1,128 @@
+name: Packaging
+
+# CMake build, install/export, pkg-config and CPack packages. The makefile CI (ci.yml) is untouched.
+# 64-bit only. Windows is MinGW-w64 static only (no MSVC, no DLL).
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unix:
+    name: ${{ matrix.os }} / ${{ matrix.cxx }} / ${{ matrix.lib }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04,    cxx: g++-14,     lib: static }
+          - { os: ubuntu-24.04,    cxx: clang++-18, lib: static }
+          - { os: ubuntu-24.04,    cxx: g++-14,     lib: shared }
+          - { os: ubuntu-24.04,    cxx: clang++-18, lib: shared }
+          - { os: macos-latest,    cxx: clang++,    lib: static }
+          - { os: macos-latest,    cxx: clang++,    lib: shared }
+          - { os: macos-15-intel,  cxx: clang++,    lib: static }
+    env:
+      CXX: ${{ matrix.cxx }}
+      SHARED: ${{ matrix.lib == 'shared' && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install deps (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtest-dev g++-14 clang-18 pkg-config
+
+      - name: Install deps (macOS)
+        if: runner.os == 'macOS'
+        run: brew install googletest pkgconf
+
+      - name: Tests via CMake (Release and Debug)
+        run: |
+          for cfg in Release Debug; do
+            cmake -S . -B "build-cmake-$cfg" -DCMAKE_BUILD_TYPE=$cfg -DCMAKE_CXX_COMPILER="$CXX" \
+              -DBUILD_SHARED_LIBS=$([ "$SHARED" = 1 ] && echo ON || echo OFF) \
+              -DLOGGER_BUILD_TESTS=ON -DLOGGER_WARNINGS_AS_ERRORS=ON ${CMAKE_PREFIX_PATH:+-DCMAKE_PREFIX_PATH=$CMAKE_PREFIX_PATH}
+            cmake --build "build-cmake-$cfg" -j4
+            "build-cmake-$cfg/logger_tests" --gtest_shuffle --gtest_repeat=3
+            ctest --test-dir "build-cmake-$cfg" --output-on-failure
+          done
+        env:
+          CMAKE_PREFIX_PATH: ${{ runner.os == 'macOS' && '/opt/homebrew:/usr/local' || '' }}
+
+      - name: Package tests (install tree, consumers, moved prefix, pkg-config)
+        run: bash packaging/run.sh . "$RUNNER_TEMP/pkg"
+
+      - name: Config option tests
+        run: bash packaging/config_test.sh . "$RUNNER_TEMP/cfg"
+
+      - name: Archive and source package tests
+        run: LOGGER_TEST_SOURCE=1 bash packaging/archive_test.sh . "$RUNNER_TEMP/arch"
+
+  native:
+    name: native package / ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [ "ubuntu:24.04", "fedora:latest" ]
+    steps:
+      - uses: actions/checkout@v4
+      # Builds in one container, installs into a clean one, consumes with no path variables set.
+      - name: Build, install and use the native package
+        run: bash packaging/native_test.sh . "$RUNNER_TEMP/native" "${{ matrix.image }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ strategy.job-index }}
+          path: |
+            ${{ runner.temp }}/logger-native/*.deb
+            ${{ runner.temp }}/logger-native/*.rpm
+
+  windows:
+    name: windows / mingw-w64 x86_64 (UCRT64) / ${{ matrix.cxx }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [g++, clang++]
+    defaults:
+      run:
+        shell: msys2 {0}
+    env:
+      CXX: ${{ matrix.cxx }}
+      GENERATOR: Ninja   # explicit: CMake would otherwise guess MinGW Makefiles (needs mingw32-make)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            diffutils
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-clang
+            mingw-w64-ucrt-x86_64-gtest
+            mingw-w64-ucrt-x86_64-pkgconf
+
+      - name: Tests via CMake (Release and Debug)
+        run: |
+          for cfg in Release Debug; do
+            cmake -S . -B "build-cmake-$cfg" -G Ninja -DCMAKE_BUILD_TYPE=$cfg -DCMAKE_CXX_COMPILER="$CXX" \
+              -DLOGGER_BUILD_TESTS=ON -DLOGGER_WARNINGS_AS_ERRORS=ON
+            cmake --build "build-cmake-$cfg"
+            "build-cmake-$cfg/logger_tests" --gtest_shuffle --gtest_repeat=3
+            ctest --test-dir "build-cmake-$cfg" --output-on-failure
+          done
+
+      - name: Package tests
+        run: bash packaging/run.sh . "$RUNNER_TEMP/pkg"
+
+      - name: Config option tests
+        run: bash packaging/config_test.sh . "$RUNNER_TEMP/cfg"
+
+      - name: Archive and source package tests
+        run: LOGGER_TEST_SOURCE=1 bash packaging/archive_test.sh . "$RUNNER_TEMP/arch"
